@@ -1,0 +1,71 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'lesaines-production'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "alerts.yml"
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Node Exporter - Métriques du serveur
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'lesaines-server'
+
+  # cAdvisor - Métriques des containers
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    metric_relabel_configs:
+      # Filtrer les métriques inutiles pour réduire la cardinalité
+      - source_labels: [__name__]
+        regex: 'container_(network_tcp_usage_total|tasks_state|memory_failures_total)'
+        action: drop
+      - source_labels: [container]
+        regex: ''
+        action: drop
+      - source_labels: [container]
+        regex: 'POD'
+        action: drop
+
+  # PostgreSQL Exporter - Métriques base de données
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  # Redis Exporter - Métriques Redis
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+
+  # Backend API (NestJS) - via le réseau partagé
+  # Note: Désactivé car l'API n'expose pas /metrics actuellement
+  # - job_name: 'lesaines-api'
+  #   static_configs:
+  #     - targets: ['api:3000']
+  #   metrics_path: '/metrics'
+
+  # Caddy metrics (reverse proxy)
+  # - job_name: 'caddy'
+  #   static_configs:
+  #     - targets: ['lesaines-caddy:2019']

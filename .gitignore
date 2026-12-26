@@ -1,0 +1,24 @@
+# Environment variables et credentials
+.env
+.deploy.env
+CREDENTIALS.md
+
+# Alertmanager config avec secrets SMTP
+alertmanager/alertmanager.yml
+
+# Data volumes (ne pas committer les données)
+grafana/data/
+prometheus/data/
+loki/data/
+alertmanager/data/
+
+# Backups
+backups/
+*.tar.gz
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

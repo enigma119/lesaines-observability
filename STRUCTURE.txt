@@ -1,0 +1,15 @@
+./CREDENTIALS.md
+./DASHBOARDS.md
+./INSTALLATION.md
+./QUICKSTART.md
+./README.md
+./STRUCTURE.txt
+./alertmanager/alertmanager.yml
+./deploy.sh
+./docker-compose.yml
+./grafana/provisioning/dashboards/dashboards.yml
+./grafana/provisioning/datasources/datasources.yml
+./loki/loki-config.yml
+./prometheus/alerts.yml
+./prometheus/prometheus.yml
+./promtail/promtail-config.yml

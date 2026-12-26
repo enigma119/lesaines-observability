@@ -1,0 +1,126 @@
+global:
+  resolve_timeout: 5m
+  # Configuration SMTP (Brevo/SendGrid/Gmail)
+  smtp_smarthost: 'smtp-relay.brevo.com:587'
+  smtp_from: 'your-email@example.com'
+  smtp_auth_username: 'your-smtp-username'
+  smtp_auth_password: 'your-smtp-password'
+  smtp_require_tls: true
+
+# Route principale
+route:
+  group_by: ['alertname', 'severity', 'job']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'email-notifications'
+
+  routes:
+    # Alertes critiques - notification immédiate
+    - match:
+        severity: critical
+      receiver: 'email-critical'
+      group_wait: 10s
+      repeat_interval: 1h
+      continue: true
+
+    # Alertes warning - groupées
+    - match:
+        severity: warning
+      receiver: 'email-notifications'
+      group_wait: 1m
+      repeat_interval: 4h
+
+# Receivers - Destinations des alertes
+receivers:
+  # Receiver par défaut pour toutes les alertes
+  - name: 'email-notifications'
+    email_configs:
+      - to: 'alerts@example.com'
+        send_resolved: true
+        headers:
+          subject: '[Les Aînés - {{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+        html: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <style>
+              body { font-family: Arial, sans-serif; }
+              .alert { padding: 15px; margin: 10px 0; border-radius: 5px; }
+              .firing { background-color: #f8d7da; border: 1px solid #f5c6cb; }
+              .resolved { background-color: #d4edda; border: 1px solid #c3e6cb; }
+              .label { font-weight: bold; }
+            </style>
+          </head>
+          <body>
+            <h2>Alerte {{ .Status | toUpper }}</h2>
+            <p><strong>Environnement:</strong> Production - Les Aînés</p>
+            {{ range .Alerts }}
+            <div class="alert {{ if eq .Status "firing" }}firing{{ else }}resolved{{ end }}">
+              <h3>{{ .Labels.alertname }}</h3>
+              <p><strong>Sévérité:</strong> {{ .Labels.severity }}</p>
+              <p><strong>Instance:</strong> {{ .Labels.instance }}</p>
+              <p><strong>Description:</strong> {{ .Annotations.description }}</p>
+              <p><strong>Début:</strong> {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}</p>
+              {{ if .EndsAt }}
+              <p><strong>Fin:</strong> {{ .EndsAt.Format "2006-01-02 15:04:05 MST" }}</p>
+              {{ end }}
+            </div>
+            {{ end }}
+            <hr>
+            <p><small>Envoyé par Alertmanager - Les Aînés Monitoring</small></p>
+          </body>
+          </html>
+
+  # Receiver pour alertes critiques
+  - name: 'email-critical'
+    email_configs:
+      - to: 'alerts@example.com'
+        send_resolved: true
+        headers:
+          subject: '[CRITIQUE] {{ .GroupLabels.alertname }} - Action requise!'
+        html: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <style>
+              body { font-family: Arial, sans-serif; background-color: #fff; }
+              .critical { background-color: #dc3545; color: white; padding: 20px; border-radius: 5px; }
+              .alert { padding: 15px; margin: 10px 0; border: 2px solid #dc3545; border-radius: 5px; }
+            </style>
+          </head>
+          <body>
+            <div class="critical">
+              <h1>ALERTE CRITIQUE</h1>
+              <p>Une action immédiate est requise!</p>
+            </div>
+            {{ range .Alerts }}
+            <div class="alert">
+              <h2>{{ .Labels.alertname }}</h2>
+              <p><strong>Job:</strong> {{ .Labels.job }}</p>
+              <p><strong>Instance:</strong> {{ .Labels.instance }}</p>
+              <p><strong>Description:</strong> {{ .Annotations.description }}</p>
+              <p><strong>Début:</strong> {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}</p>
+            </div>
+            {{ end }}
+            <hr>
+            <p><strong>Plateforme:</strong> Les Aînés - Production</p>
+            <p><strong>Dashboard:</strong> <a href="https://your-grafana-url.com">Grafana</a></p>
+          </body>
+          </html>
+
+# Inhibition rules - Évite les alertes redondantes
+inhibit_rules:
+  # Si un target est down, ne pas envoyer les alertes de ses sous-composants
+  - source_match:
+      alertname: 'TargetDown'
+    target_match_re:
+      alertname: '.+'
+    equal: ['job']
+
+  # Les alertes critiques inhibent les warnings pour le même problème
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'instance']
